@@ -1,0 +1,85 @@
+{
+  "as_of": "2026-12-12T20:00:00+09:00",
+  "profile": {
+    "id": "demo-student",
+    "synthetic": true,
+    "major": "Software engineering",
+    "academic_year": 3,
+    "goals": [
+      "AI developer portfolio"
+    ],
+    "skills": [
+      "Python",
+      "machine learning"
+    ],
+    "timezone": "Asia/Seoul",
+    "available_minutes": 720,
+    "protected_slots": [
+      {
+        "start": "2026-12-15T09:00:00+09:00",
+        "end": "2026-12-15T12:00:00+09:00",
+        "label": "Synthetic exam"
+      }
+    ]
+  },
+  "opportunities": [
+    {
+      "id": "langchain-hackathon",
+      "version": 1,
+      "synthetic": false,
+      "title": "LangChain Personal Agent Hackathon",
+      "source_url": "https://aifactory.space/ko/competitions/9326",
+      "observed_at": "2026-12-12T20:01:00+09:00",
+      "deadline": "2026-12-21T20:00:00+09:00",
+      "requirements": [
+        "10-page description",
+        "video <= 3 minutes",
+        "fixed commit or ZIP",
+        "README and example data",
+        "at least five execution records"
+      ],
+      "eligibility": null,
+      "notes": "Public announcement snapshot; eligibility not independently verified in this fixture."
+    },
+    {
+      "id": "demo-vision",
+      "version": 1,
+      "synthetic": true,
+      "title": "Synthetic AI vision challenge",
+      "deadline": "2026-12-20T18:00:00+09:00",
+      "eligibility": {
+        "minimum_academic_year": 4
+      },
+      "requirements": [
+        "demo"
+      ],
+      "source_url": null
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "type": "NEW_OPPORTUNITY",
+      "opportunity_id": "demo-vision",
+      "version": 1,
+      "synthetic": true
+    },
+    {
+      "id": "e2",
+      "type": "DUPLICATE_EVENT",
+      "opportunity_id": "demo-vision",
+      "version": 1,
+      "synthetic": true
+    },
+    {
+      "id": "e3",
+      "type": "OPPORTUNITY_UPDATED",
+      "opportunity_id": "demo-vision",
+      "version": 2,
+      "synthetic": true,
+      "payload": {
+        "deadline": "2026-12-18T18:00:00+09:00"
+      }
+    }
+  ]
+}

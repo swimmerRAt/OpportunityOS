@@ -1,0 +1,1 @@
+"""OpportunityOS hackathon prototype."""
