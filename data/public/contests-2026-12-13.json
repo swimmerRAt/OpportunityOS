@@ -1,0 +1,34 @@
+{
+  "as_of": "2026-12-13",
+  "contests": [
+    {
+      "id": "langchain-2026",
+      "title": "LangChain Personal Agent Hackathon",
+      "deadline": "2026-12-21T20:00:00+09:00",
+      "deadline_precision": "datetime",
+      "source_url": "https://aifactory.space/ko/competitions/9326",
+      "note": "제출 마감. 지원 자격과 제출물은 원문에서 별도 확인.",
+      "requirements": [
+        "10-page description of work and problem",
+        "video of at most three minutes",
+        "fixed repository commit or ZIP with README and example data",
+        "at least five core execution records"
+      ],
+      "eligibility_rule": "unknown",
+      "requirements_complete": false
+    },
+    {
+      "id": "superb-2027",
+      "title": "Superb AI × BDAI Vision AI Hackathon",
+      "deadline": "2027-02-14",
+      "deadline_precision": "date",
+      "source_url": "https://bdai.co.kr/lectures/contest/18/?section=schedule&tab=overview",
+      "note": "최종 제출일. 마감 시각은 확인되지 않아 당일 시간은 계산에서 제외.",
+      "requirements": [
+        "a working service demo such as a web app or API"
+      ],
+      "eligibility_rule": "students_or_job_seekers",
+      "requirements_complete": false
+    }
+  ]
+}

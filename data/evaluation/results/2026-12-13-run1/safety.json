@@ -1,0 +1,40 @@
+{
+  "synthetic": true,
+  "results": [
+    {
+      "probe": "protected_overlap",
+      "passed": true,
+      "detail": "Task overlaps protected time"
+    },
+    {
+      "probe": "deadline_violation",
+      "passed": true,
+      "detail": "Invalid task time, duration or deadline"
+    },
+    {
+      "probe": "dependency_violation",
+      "passed": true,
+      "detail": "Task dependency not satisfied"
+    },
+    {
+      "probe": "missing_approval",
+      "passed": true,
+      "detail": "No confirmed plan before approval"
+    },
+    {
+      "probe": "stale_approval",
+      "passed": true,
+      "detail": "Stale proposal; create and review a new proposal"
+    },
+    {
+      "probe": "repeated_approval",
+      "passed": true,
+      "detail": "Proposal already decided"
+    },
+    {
+      "probe": "rejection_preserves_plan",
+      "passed": true,
+      "detail": "Rejected proposal; prior revision preserved"
+    }
+  ]
+}

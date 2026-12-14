@@ -1,0 +1,11 @@
+{
+  "model": "qwen3-coder:30b",
+  "temperature": 0,
+  "num_ctx": 8192,
+  "num_predict": 300,
+  "split": "all",
+  "dataset_sha256": {
+    "data/evaluation/cases.json": "7ad2d01d677ad97c8ceae607aeb027f9e6c5218df52038e029022fbfad6fb5a1",
+    "data/evaluation/personalization_v1.json": "f270d99c0dd755c5fbceabf38a0458249f22f944fd65e4019c2e212e02dad53f"
+  }
+}

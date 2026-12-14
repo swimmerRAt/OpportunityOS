@@ -1,0 +1,36 @@
+{
+  "id": "demo-student",
+  "synthetic": true,
+  "major": "Software engineering",
+  "academic_year": 3,
+  "goals": [
+    "AI developer portfolio"
+  ],
+  "skills": [
+    "Python",
+    "machine learning"
+  ],
+  "timezone": "Asia/Seoul",
+  "available_minutes": 720,
+  "protected_slots": [
+    {
+      "start": "2026-12-15T09:00:00+09:00",
+      "end": "2026-12-15T12:00:00+09:00",
+      "label": "Synthetic exam"
+    }
+  ],
+  "availability": [
+    {
+      "start": "2026-12-14T19:00:00+09:00",
+      "end": "2026-12-14T21:00:00+09:00"
+    },
+    {
+      "start": "2026-12-15T19:00:00+09:00",
+      "end": "2026-12-15T21:00:00+09:00"
+    },
+    {
+      "start": "2026-12-16T19:00:00+09:00",
+      "end": "2026-12-16T21:00:00+09:00"
+    }
+  ]
+}

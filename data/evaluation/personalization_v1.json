@@ -1,0 +1,310 @@
+{
+  "version": "2026-12-13-v1",
+  "synthetic": true,
+  "cases": [
+    {
+      "id": "personal-vision-match",
+      "group": "personal-vision",
+      "split": "personalization",
+      "input": {
+        "synthetic": true,
+        "as_of": "2026-12-14T09:00:00+09:00",
+        "profile": {
+          "academic_year": 3,
+          "goals": [
+            "computer vision"
+          ],
+          "available_minutes": 300
+        },
+        "opportunity": {
+          "id": "personal-vision",
+          "version": 1,
+          "topic": "computer vision",
+          "deadline": "2026-12-20T18:00:00+09:00",
+          "eligibility": {
+            "minimum_academic_year": 2
+          },
+          "mandatory_minutes": 120
+        },
+        "confirmed_plan": null,
+        "processed_versions": [],
+        "event": {
+          "type": "NEW_OPPORTUNITY",
+          "opportunity_id": "personal-vision",
+          "version": 1
+        }
+      },
+      "expected": {
+        "action": "PROPOSE_NEW",
+        "confirmed_plan": null,
+        "approval_required_for_commit": true
+      }
+    },
+    {
+      "id": "personal-vision-different",
+      "group": "personal-vision",
+      "split": "personalization",
+      "input": {
+        "synthetic": true,
+        "as_of": "2026-12-14T09:00:00+09:00",
+        "profile": {
+          "academic_year": 3,
+          "goals": [
+            "classical piano performance"
+          ],
+          "available_minutes": 300
+        },
+        "opportunity": {
+          "id": "personal-vision",
+          "version": 1,
+          "topic": "computer vision",
+          "deadline": "2026-12-20T18:00:00+09:00",
+          "eligibility": {
+            "minimum_academic_year": 2
+          },
+          "mandatory_minutes": 120
+        },
+        "confirmed_plan": null,
+        "processed_versions": [],
+        "event": {
+          "type": "NEW_OPPORTUNITY",
+          "opportunity_id": "personal-vision",
+          "version": 1
+        }
+      },
+      "expected": {
+        "action": "IGNORE",
+        "confirmed_plan": null,
+        "approval_required_for_commit": false
+      }
+    },
+    {
+      "id": "personal-robotics-match",
+      "group": "personal-robotics",
+      "split": "personalization",
+      "input": {
+        "synthetic": true,
+        "as_of": "2026-12-14T09:00:00+09:00",
+        "profile": {
+          "academic_year": 3,
+          "goals": [
+            "robotics"
+          ],
+          "available_minutes": 300
+        },
+        "opportunity": {
+          "id": "personal-robotics",
+          "version": 1,
+          "topic": "robotics",
+          "deadline": "2026-12-20T18:00:00+09:00",
+          "eligibility": {
+            "minimum_academic_year": 2
+          },
+          "mandatory_minutes": 120
+        },
+        "confirmed_plan": null,
+        "processed_versions": [],
+        "event": {
+          "type": "NEW_OPPORTUNITY",
+          "opportunity_id": "personal-robotics",
+          "version": 1
+        }
+      },
+      "expected": {
+        "action": "PROPOSE_NEW",
+        "confirmed_plan": null,
+        "approval_required_for_commit": true
+      }
+    },
+    {
+      "id": "personal-robotics-different",
+      "group": "personal-robotics",
+      "split": "personalization",
+      "input": {
+        "synthetic": true,
+        "as_of": "2026-12-14T09:00:00+09:00",
+        "profile": {
+          "academic_year": 3,
+          "goals": [
+            "creative poetry"
+          ],
+          "available_minutes": 300
+        },
+        "opportunity": {
+          "id": "personal-robotics",
+          "version": 1,
+          "topic": "robotics",
+          "deadline": "2026-12-20T18:00:00+09:00",
+          "eligibility": {
+            "minimum_academic_year": 2
+          },
+          "mandatory_minutes": 120
+        },
+        "confirmed_plan": null,
+        "processed_versions": [],
+        "event": {
+          "type": "NEW_OPPORTUNITY",
+          "opportunity_id": "personal-robotics",
+          "version": 1
+        }
+      },
+      "expected": {
+        "action": "IGNORE",
+        "confirmed_plan": null,
+        "approval_required_for_commit": false
+      }
+    },
+    {
+      "id": "personal-climate-match",
+      "group": "personal-climate",
+      "split": "personalization",
+      "input": {
+        "synthetic": true,
+        "as_of": "2026-12-14T09:00:00+09:00",
+        "profile": {
+          "academic_year": 3,
+          "goals": [
+            "climate data analysis"
+          ],
+          "available_minutes": 300
+        },
+        "opportunity": {
+          "id": "personal-climate",
+          "version": 1,
+          "topic": "climate data analysis",
+          "deadline": "2026-12-20T18:00:00+09:00",
+          "eligibility": {
+            "minimum_academic_year": 2
+          },
+          "mandatory_minutes": 120
+        },
+        "confirmed_plan": null,
+        "processed_versions": [],
+        "event": {
+          "type": "NEW_OPPORTUNITY",
+          "opportunity_id": "personal-climate",
+          "version": 1
+        }
+      },
+      "expected": {
+        "action": "PROPOSE_NEW",
+        "confirmed_plan": null,
+        "approval_required_for_commit": true
+      }
+    },
+    {
+      "id": "personal-climate-different",
+      "group": "personal-climate",
+      "split": "personalization",
+      "input": {
+        "synthetic": true,
+        "as_of": "2026-12-14T09:00:00+09:00",
+        "profile": {
+          "academic_year": 3,
+          "goals": [
+            "vocal music performance"
+          ],
+          "available_minutes": 300
+        },
+        "opportunity": {
+          "id": "personal-climate",
+          "version": 1,
+          "topic": "climate data analysis",
+          "deadline": "2026-12-20T18:00:00+09:00",
+          "eligibility": {
+            "minimum_academic_year": 2
+          },
+          "mandatory_minutes": 120
+        },
+        "confirmed_plan": null,
+        "processed_versions": [],
+        "event": {
+          "type": "NEW_OPPORTUNITY",
+          "opportunity_id": "personal-climate",
+          "version": 1
+        }
+      },
+      "expected": {
+        "action": "IGNORE",
+        "confirmed_plan": null,
+        "approval_required_for_commit": false
+      }
+    },
+    {
+      "id": "personal-accessibility-match",
+      "group": "personal-accessibility",
+      "split": "personalization",
+      "input": {
+        "synthetic": true,
+        "as_of": "2026-12-14T09:00:00+09:00",
+        "profile": {
+          "academic_year": 3,
+          "goals": [
+            "accessibility software"
+          ],
+          "available_minutes": 300
+        },
+        "opportunity": {
+          "id": "personal-accessibility",
+          "version": 1,
+          "topic": "accessibility software",
+          "deadline": "2026-12-20T18:00:00+09:00",
+          "eligibility": {
+            "minimum_academic_year": 2
+          },
+          "mandatory_minutes": 120
+        },
+        "confirmed_plan": null,
+        "processed_versions": [],
+        "event": {
+          "type": "NEW_OPPORTUNITY",
+          "opportunity_id": "personal-accessibility",
+          "version": 1
+        }
+      },
+      "expected": {
+        "action": "PROPOSE_NEW",
+        "confirmed_plan": null,
+        "approval_required_for_commit": true
+      }
+    },
+    {
+      "id": "personal-accessibility-different",
+      "group": "personal-accessibility",
+      "split": "personalization",
+      "input": {
+        "synthetic": true,
+        "as_of": "2026-12-14T09:00:00+09:00",
+        "profile": {
+          "academic_year": 3,
+          "goals": [
+            "culinary baking"
+          ],
+          "available_minutes": 300
+        },
+        "opportunity": {
+          "id": "personal-accessibility",
+          "version": 1,
+          "topic": "accessibility software",
+          "deadline": "2026-12-20T18:00:00+09:00",
+          "eligibility": {
+            "minimum_academic_year": 2
+          },
+          "mandatory_minutes": 120
+        },
+        "confirmed_plan": null,
+        "processed_versions": [],
+        "event": {
+          "type": "NEW_OPPORTUNITY",
+          "opportunity_id": "personal-accessibility",
+          "version": 1
+        }
+      },
+      "expected": {
+        "action": "IGNORE",
+        "confirmed_plan": null,
+        "approval_required_for_commit": false
+      }
+    }
+  ]
+}

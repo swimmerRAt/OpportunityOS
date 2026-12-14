@@ -10,3 +10,7 @@ __pycache__/
 *.db
 outputs/
 .DS_Store
+# Local OAuth files must never be committed.
+credentials.json
+token.json
+client_secret*.json

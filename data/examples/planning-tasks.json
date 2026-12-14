@@ -1,0 +1,36 @@
+{
+  "tasks": [
+    {
+      "id": "plan",
+      "title": "Review the demo requirements and outline the demo",
+      "minutes": 60,
+      "mandatory": true,
+      "depends_on": [],
+      "requirement_indices": [
+        0
+      ]
+    },
+    {
+      "id": "build",
+      "title": "Build the demo",
+      "minutes": 120,
+      "mandatory": true,
+      "depends_on": [
+        "plan"
+      ],
+      "requirement_indices": [
+        0
+      ]
+    },
+    {
+      "id": "polish",
+      "title": "Polish the demo",
+      "minutes": 30,
+      "mandatory": false,
+      "depends_on": [
+        "build"
+      ],
+      "requirement_indices": []
+    }
+  ]
+}

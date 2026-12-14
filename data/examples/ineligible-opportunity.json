@@ -1,0 +1,13 @@
+{
+  "id": "demo-fourth-year",
+  "version": 1,
+  "synthetic": true,
+  "title": "Synthetic senior AI challenge",
+  "deadline": "2026-12-20T18:00:00+09:00",
+  "eligibility": {
+    "minimum_academic_year": 4,
+    "conditions_complete": true
+  },
+  "requirements": ["demo"],
+  "source_url": null
+}
