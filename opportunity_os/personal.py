@@ -74,7 +74,52 @@ def build_profile(academic_year, major, goals, skills, weekly, protected, start_
             "weekly": {str(k): v for k, v in sorted(weekly.items())},
             "availability_from": start_day.isoformat(), "availability_days": days,
             "availability": weekly_availability(weekly, start_day, days),
-            "protected_slots": protected}
+            "manual_protected": protected, "protected_slots": protected}
+
+
+def manual_protected(profile):
+    extra = (profile.model_extra or {}) if profile else {}
+    return extra.get("manual_protected", extra.get("protected_slots", []))
+
+
+def keep_calendar(new_profile, old_profile):
+    """Carry imported calendar busy times over when the user re-saves the profile form."""
+    extra = (old_profile.model_extra or {}) if old_profile else {}
+    if "calendar_busy" not in extra:
+        return new_profile
+    return with_calendar(new_profile, [(parse_time(b["start"]), parse_time(b["end"])) for b in extra["calendar_busy"]],
+                         extra.get("calendar_ids", []), parse_time(extra["calendar_synced_at"]))
+
+
+def calendar_range(profile_data, at):
+    """Fetch busy times from now to the end of the generated availability."""
+    ends = [parse_time(w["end"]) for w in profile_data.get("availability", [])]
+    return at, max(ends + [at + timedelta(days=int(profile_data.get("availability_days", 42)))])
+
+
+def with_calendar(profile_data, busy, calendar_ids, synced_at):
+    """Store Google busy blocks (times only, no titles) and add them to the protected slots."""
+    blocks = [{"start": a.astimezone(SEOUL).isoformat(), "end": b.astimezone(SEOUL).isoformat(), "label": "Google 캘린더 일정"}
+              for a, b in sorted(set(busy))]
+    manual = profile_data.get("manual_protected", profile_data.get("protected_slots", []))
+    return {**profile_data, "manual_protected": manual, "calendar_busy": blocks,
+            "calendar_ids": list(calendar_ids), "calendar_synced_at": synced_at.isoformat(),
+            "protected_slots": [*manual, *blocks]}
+
+
+def without_calendar(profile_data):
+    data = {k: v for k, v in profile_data.items() if k not in {"calendar_busy", "calendar_ids", "calendar_synced_at"}}
+    data["protected_slots"] = data.get("manual_protected", data.get("protected_slots", []))
+    return data
+
+
+def import_calendar(store, service, calendar_ids, at, fetch=None):
+    """Read busy times for the selected calendars and save them into the profile."""
+    from .google_calendar import fetch_busy
+    profile = store.get_profile(PERSONAL_ID).model_dump(mode="json")
+    start, end = calendar_range(profile, at)
+    busy = (fetch or fetch_busy)(service, list(calendar_ids), start, end)
+    return store.save_profile(with_calendar(profile, busy, calendar_ids, at))
 
 
 def stored_weekly(profile):

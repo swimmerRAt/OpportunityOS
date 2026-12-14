@@ -43,6 +43,50 @@ def authorize():
     _save_token(credentials)
 
 
+def client_ready():
+    return CLIENT.is_file()
+
+
+def is_connected():
+    return TOKEN.is_file()
+
+
+def login(timeout_seconds=180):
+    """In-app Google login: opens the consent page in the local browser and stores a read-only token."""
+    if not CLIENT.is_file():
+        raise FileNotFoundError("Google OAuth 데스크톱 클라이언트 파일(outputs/private/google_client.json)이 없습니다.")
+    flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT), SCOPES)
+    credentials = flow.run_local_server(host="127.0.0.1", port=0, open_browser=True,
+                                        timeout_seconds=timeout_seconds,
+                                        success_message="OpportunityOS 로그인이 끝났습니다. 이 창을 닫고 앱으로 돌아가세요.")
+    if credentials is None:
+        raise TimeoutError("로그인 시간이 지났습니다. 다시 시도해 주세요.")
+    if not set(SCOPES).issubset(set(credentials.granted_scopes or credentials.scopes or [])):
+        raise ValueError("필요한 읽기 전용 권한이 모두 승인되지 않았습니다.")
+    _save_token(credentials)
+
+
+def logout(post=None):
+    """Revoke the token at Google (best effort) and delete it locally."""
+    if not TOKEN.is_file():
+        return
+    try:
+        credentials = Credentials.from_authorized_user_file(str(TOKEN))
+        token = credentials.refresh_token or credentials.token
+        if token:
+            import requests
+            (post or requests.post)("https://oauth2.googleapis.com/revoke", data={"token": token}, timeout=10)
+    except Exception:
+        pass
+    finally:
+        TOKEN.unlink(missing_ok=True)
+
+
+def account_name(service):
+    """The primary calendar ID, which is the signed-in account's address."""
+    return service.calendarList().get(calendarId="primary").execute().get("id", "")
+
+
 def get_service():
     if not TOKEN.is_file():
         raise FileNotFoundError("Google 캘린더가 아직 연결되지 않았습니다. README의 연결 단계를 먼저 진행해 주세요.")
@@ -58,13 +102,27 @@ def get_service():
     return build("calendar", "v3", credentials=credentials, cache_discovery=False)
 
 
+class CalendarQueryError(ValueError):
+    """Free/busy failed for some calendars; ``failed`` maps calendar ID to Google's error reasons."""
+    def __init__(self, failed):
+        super().__init__("선택한 캘린더 중 조회에 실패한 항목이 있어 빈 시간으로 처리하지 않았습니다.")
+        self.failed = failed
+
+
+def is_public_calendar(calendar_id):
+    """Google-provided public calendars (holidays, etc.) do not support free/busy queries."""
+    return calendar_id.endswith("@group.v.calendar.google.com")
+
+
 def list_calendars(service):
     result, token = [], None
     while True:
         page = service.calendarList().list(maxResults=250, pageToken=token, showHidden=False).execute()
         for item in page.get("items", []):
             if not item.get("deleted") and item.get("id"):
-                result.append({"id": item["id"], "name": item.get("summaryOverride") or item.get("summary") or "이름 없는 캘린더", "selected": item.get("selected", False)})
+                result.append({"id": item["id"], "name": item.get("summaryOverride") or item.get("summary") or "이름 없는 캘린더",
+                               "selected": item.get("selected", False), "primary": item.get("primary", False),
+                               "public": is_public_calendar(item["id"])})
         token = page.get("nextPageToken")
         if not token:
             return result
@@ -78,12 +136,16 @@ def fetch_busy(service, ids, start, end):
     response = service.freebusy().query(body={"timeMin": start.isoformat(), "timeMax": end.isoformat(),
                                               "timeZone": "Asia/Seoul", "items": [{"id": id} for id in ids]}).execute()
     calendars = response.get("calendars", {})
-    busy = []
+    failed = {}
     for id in ids:
         value = calendars.get(id)
         if value is None or value.get("errors") or "busy" not in value:
-            raise ValueError("선택한 캘린더 중 조회에 실패한 항목이 있어 빈 시간으로 처리하지 않았습니다.")
-        for slot in value["busy"]:
+            failed[id] = [e.get("reason", "unknown") for e in (value or {}).get("errors", [])] or ["missing"]
+    if failed:
+        raise CalendarQueryError(failed)
+    busy = []
+    for id in ids:
+        for slot in calendars[id]["busy"]:
             a, b = datetime.fromisoformat(slot["start"]), datetime.fromisoformat(slot["end"])
             if a.tzinfo is None or b.tzinfo is None or a >= b:
                 raise ValueError("캘린더에서 올바르지 않은 일정 시간을 반환했습니다.")

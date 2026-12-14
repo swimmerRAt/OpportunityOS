@@ -63,3 +63,20 @@ def test_oauth_token_is_written_only_to_private_path_with_restricted_permissions
     module._save_token(SimpleNamespace(to_json=lambda: '{"synthetic":"fixture"}'))
     assert token.read_text() == '{"synthetic":"fixture"}'
     assert stat.S_IMODE(token.stat().st_mode) == 0o600
+
+
+def test_failed_calendars_are_named_and_public_calendars_flagged():
+    from opportunity_os.google_calendar import CalendarQueryError, is_public_calendar
+
+    class FreeBusy:
+        def query(self, body):
+            return SimpleNamespace(execute=lambda: {"calendars": {
+                "mine": {"busy": []},
+                "ko.south_korea#holiday@group.v.calendar.google.com": {"busy": [], "errors": [{"reason": "notFound"}]}}})
+
+    service = SimpleNamespace(freebusy=lambda: FreeBusy())
+    holiday = "ko.south_korea#holiday@group.v.calendar.google.com"
+    with pytest.raises(CalendarQueryError) as info:
+        fetch_busy(service, ["mine", holiday, "gone"], T0, T0 + timedelta(days=1))
+    assert info.value.failed == {holiday: ["notFound"], "gone": ["missing"]}
+    assert is_public_calendar(holiday) and not is_public_calendar("abc@group.calendar.google.com")

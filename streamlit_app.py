@@ -58,9 +58,11 @@ def main():
     if use == "내 준비 관리":
         from opportunity_os import personal_ui
         with st.sidebar:
-            page = st.radio("화면", personal_ui.PAGES, label_visibility="collapsed")
+            page = st.radio("화면", personal_ui.PAGES, label_visibility="collapsed", key="personal_page")
             st.divider()
             st.caption("기준 시각: 지금 (서울)")
+            from opportunity_os.ui_service import model_name
+            st.caption(f"로컬 AI 모델: `{model_name()}` (.env의 OLLAMA_MODEL)")
             st.caption("판단과 작업 분해는 이 컴퓨터의 Ollama 모델이 합니다. 데이터는 outputs/private/ 에만 저장됩니다.")
         personal_ui.render(page)
         return

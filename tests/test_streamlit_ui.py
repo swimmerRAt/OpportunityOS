@@ -16,6 +16,10 @@ def click(app, label):
 @pytest.fixture(autouse=True)
 def isolated_personal_db(monkeypatch, tmp_path):
     monkeypatch.setenv("OPPORTUNITY_PERSONAL_DB", str(tmp_path / "personal.sqlite3"))
+    # Never touch a real Google login from tests.
+    import opportunity_os.google_calendar as G
+    monkeypatch.setattr(G, "TOKEN", tmp_path / "no-token.json")
+    monkeypatch.setattr(G, "CLIENT", tmp_path / "no-client.json")
 
 
 def radio(app, label):

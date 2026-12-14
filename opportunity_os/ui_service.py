@@ -38,10 +38,20 @@ def seed(store):
     store.seed(profile, [*demo["opportunities"], ineligible])
 
 
-def local_model():
+def model_name():
+    """Local Ollama model from .env (OLLAMA_MODEL); an already-set environment variable wins."""
     load_dotenv(ROOT / ".env")
-    name = os.getenv("OLLAMA_MODEL", "qwen3-coder:30b")
-    return ChatOllama(model=name, num_ctx=8192, num_predict=900,
+    return os.getenv("OLLAMA_MODEL", "").strip() or "qwen3-coder:30b"
+
+
+def ollama_url():
+    load_dotenv(ROOT / ".env")
+    return os.getenv("OLLAMA_BASE_URL", "").strip() or "http://127.0.0.1:11434"
+
+
+def local_model():
+    name = model_name()
+    return ChatOllama(model=name, base_url=ollama_url(), num_ctx=8192, num_predict=900,
                       **({"think": False} if name.startswith("qwen3.5") else {}))
 
 
@@ -86,8 +96,7 @@ def live_recommendations(contests, goal, role, windows, now):
     from langsmith import tracing_context
     from .calendar_recommend import recommend
 
-    model = ChatOllama(model="qwen3-coder:30b", base_url="http://127.0.0.1:11434",
-                       num_ctx=8192, num_predict=900)
+    model = local_model()
     assessor = make_assessor(model)
     results = []
     with tracing_context(enabled=False):

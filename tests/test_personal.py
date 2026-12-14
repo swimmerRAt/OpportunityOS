@@ -126,6 +126,98 @@ def test_extraction_is_a_reviewed_draft():
 APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 
+@pytest.fixture(autouse=True)
+def no_real_google(monkeypatch, tmp_path):
+    import opportunity_os.google_calendar as G
+    monkeypatch.setattr(G, "TOKEN", tmp_path / "no-token.json")
+    monkeypatch.setattr(G, "CLIENT", tmp_path / "no-client.json")
+
+
+def test_calendar_busy_becomes_protected_and_survives_resave(tmp_path):
+    store = make_store(tmp_path)
+    busy = [(datetime.fromisoformat("2026-12-14T19:00:00+09:00"), datetime.fromisoformat("2026-12-14T21:00:00+09:00"))]
+    seen = []
+    fetch = lambda service, ids, start, end: seen.append((ids, start, end)) or busy
+    profile = P.import_calendar(store, object(), ["primary"], NOW, fetch=fetch)
+    assert seen[0][0] == ["primary"] and seen[0][1] == NOW
+    assert seen[0][2] >= datetime.fromisoformat("2026-12-27T19:00:00+09:00")
+    extra = profile.model_extra
+    assert len(extra["protected_slots"]) == 2 and extra["calendar_busy"][0]["label"] == "Google 캘린더 일정"
+    assert extra["manual_protected"] == [s for s in extra["protected_slots"] if s["label"] == "x"]
+    # Plans avoid the imported busy time.
+    opp, _ = P.save_opportunity(store, FIELDS)
+    P.screen(store, opp.id, match, NOW)
+    proposal = P.propose(store, opp.id, lambda *_: TASKS, NOW)
+    assert proposal["schedule"]["items"][0]["start"] == "2026-12-14T21:00:00+09:00"
+    # Re-saving the profile form keeps the imported blocks; removing them restores the manual ones.
+    resaved = P.keep_calendar(P.build_profile(3, "CS", ["AI portfolio"], [], {0: [("19:00", "22:00")]}, [],
+                                              date(2026, 12, 14), 14), store.get_profile(P.PERSONAL_ID))
+    assert resaved["calendar_busy"] == extra["calendar_busy"] and len(resaved["protected_slots"]) == 1
+    cleared = P.without_calendar(profile.model_dump(mode="json"))
+    assert "calendar_busy" not in cleared and len(cleared["protected_slots"]) == 1
+    store.close()
+
+
+def test_calendar_failure_leaves_profile_unchanged(tmp_path):
+    store = make_store(tmp_path)
+    before = store.get_profile(P.PERSONAL_ID)
+    def fail(*_):
+        raise ValueError("calendar error")
+    with pytest.raises(ValueError):
+        P.import_calendar(store, object(), ["primary"], NOW, fetch=fail)
+    assert store.get_profile(P.PERSONAL_ID) == before
+    store.close()
+
+
+def test_logout_revokes_and_deletes_token(monkeypatch, tmp_path):
+    import json
+    import opportunity_os.google_calendar as G
+    token = tmp_path / "token.json"
+    token.write_text(json.dumps({"token": "synthetic-access", "refresh_token": "synthetic-refresh",
+                                 "client_id": "c", "client_secret": "s", "scopes": G.SCOPES}))
+    monkeypatch.setattr(G, "TOKEN", token)
+    posted = []
+    G.logout(post=lambda url, data, timeout: posted.append((url, data)))
+    assert posted == [("https://oauth2.googleapis.com/revoke", {"token": "synthetic-refresh"})]
+    assert not token.exists()
+    G.logout()  # no token: nothing to do
+
+
+def test_personal_ui_login_and_calendar_import(monkeypatch, tmp_path):
+    import opportunity_os.google_calendar as G
+    monkeypatch.setenv("OPPORTUNITY_PERSONAL_DB", str(tmp_path / "personal.sqlite3"))
+    app = AppTest.from_file(APP, default_timeout=15).run()
+    login = next(b for b in app.button if b.label == "Google로 로그인")
+    assert login.disabled  # no OAuth client file yet
+    store = P.open_personal_store()
+    try:
+        store.save_profile(P.build_profile(3, "CS", ["AI"], [], {i: [("19:00", "22:00")] for i in range(7)}, [], P.now().date(), 7))
+    finally:
+        store.close()
+    token = tmp_path / "token.json"
+    token.write_text("synthetic placeholder")
+    monkeypatch.setattr(G, "TOKEN", token)
+    monkeypatch.setattr(G, "get_service", lambda: object())
+    monkeypatch.setattr(G, "account_name", lambda _: "synthetic@example.com")
+    monkeypatch.setattr(G, "list_calendars", lambda _: [{"id": "primary", "name": "합성", "selected": True}])
+    now = P.now()
+    monkeypatch.setattr(G, "fetch_busy", lambda service, ids, start, end: [(now + P.timedelta(hours=1), now + P.timedelta(hours=2))])
+    app = AppTest.from_file(APP, default_timeout=15).run()
+    next(r for r in app.radio if "내 프로필" in r.options).set_value("내 프로필").run()
+    assert any("synthetic@example.com" in c.value for c in app.caption)
+    next(b for b in app.button if b.label == "캘린더 목록 불러오기").click().run()
+    next(b for b in app.button if b.label == "일정 가져오기").click().run()
+    assert not app.exception and not app.error
+    store = P.open_personal_store()
+    try:
+        assert len(store.get_profile(P.PERSONAL_ID).model_extra["calendar_busy"]) == 1
+    finally:
+        store.close()
+    monkeypatch.setattr(G, "logout", lambda: token.unlink())
+    next(b for b in app.button if b.label == "로그아웃").click().run()
+    assert not token.exists() and not app.exception
+
+
 def test_personal_ui_profile_plan_and_completion(monkeypatch, tmp_path):
     db = tmp_path / "personal.sqlite3"
     monkeypatch.setenv("OPPORTUNITY_PERSONAL_DB", str(db))
