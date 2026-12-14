@@ -93,7 +93,7 @@ def test_profile_changes_allow_new_assessment(tmp_path):
 def test_invalid_input_and_payload_rejected(tmp_path):
     store = make_store(tmp_path)
     with pytest.raises(ValidationError):
-        store.save_profile({**PROFILE, "synthetic": False})
+        store.save_profile({**PROFILE, "synthetic": "no"})
     with pytest.raises(ValidationError):
         store.save_opportunity({**OPPORTUNITY, "deadline": "2026-12-20T18:00:00"})
     with pytest.raises(ValueError, match="payload"):

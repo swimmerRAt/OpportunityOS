@@ -66,7 +66,8 @@ def intervals(profile: Profile, field: str):
     return [Interval.model_validate(value) for value in raw]
 
 
-def schedule(profile: Profile, opportunity: Opportunity, task_list: TaskList, now: datetime):
+def schedule(profile: Profile, opportunity: Opportunity, task_list: TaskList, now: datetime, done=frozenset()):
+    """Place unfinished tasks; tasks in ``done`` were completed by the user and are not placed."""
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("Reference time must include a timezone")
     if opportunity.deadline is None:
@@ -75,6 +76,8 @@ def schedule(profile: Profile, opportunity: Opportunity, task_list: TaskList, no
     availability = intervals(profile, "availability")
     blocked = intervals(profile, "protected_slots")
     ordered = task_list.check(opportunity)
+    done = check_done(ordered, done)
+    ordered = [t for t in ordered if t.id not in done]
     # Mandatory tasks first; mandatory dependencies may only be mandatory.
     ordered = [t for t in ordered if t.mandatory] + [t for t in ordered if not t.mandatory]
     placed = {}
@@ -86,12 +89,12 @@ def schedule(profile: Profile, opportunity: Opportunity, task_list: TaskList, no
                 raise ValueError(f"Insufficient aggregate availability for mandatory task {task.id}")
             omitted.append(task.id)
             continue
-        if any(dep not in placed for dep in task.depends_on):
+        if any(dep not in placed and dep not in done for dep in task.depends_on):
             if task.mandatory:
                 raise ValueError("Mandatory dependency not scheduled")
             omitted.append(task.id)
             continue
-        earliest = max([now] + [placed[d][1] for d in task.depends_on])
+        earliest = max([now] + [placed[d][1] for d in task.depends_on if d in placed])
         found = None
         busy = sorted(blocks + list(placed.values()))
         for window in sorted(availability, key=lambda x: parse_time(x.start)):
@@ -117,12 +120,20 @@ def schedule(profile: Profile, opportunity: Opportunity, task_list: TaskList, no
     result = [{"task_id": task.id, "title": task.title, "start": placed[task.id][0].isoformat(),
                "end": placed[task.id][1].isoformat(), "mandatory": task.mandatory}
               for task in ordered if task.id in placed]
-    validate_schedule(profile, opportunity, task_list, result, now)
+    validate_schedule(profile, opportunity, task_list, result, now, done)
     return {"items": result, "omitted_optional": omitted}
 
 
-def validate_schedule(profile, opportunity, task_list, items, now):
+def check_done(ordered, done):
+    done = frozenset(done)
+    if not done <= {t.id for t in ordered}:
+        raise ValueError("Completed task is not in the task list")
+    return done
+
+
+def validate_schedule(profile, opportunity, task_list, items, now, done=frozenset()):
     ordered = task_list.check(opportunity)
+    done = check_done(ordered, done)
     by_id = {t.id: t for t in ordered}
     slots = {}
     availability = intervals(profile, "availability")
@@ -132,7 +143,7 @@ def validate_schedule(profile, opportunity, task_list, items, now):
         if set(item) != {"task_id", "title", "start", "end", "mandatory"}:
             raise ValueError("Invalid scheduled item")
         id = item["task_id"]
-        if id not in by_id or id in slots:
+        if id not in by_id or id in slots or id in done:
             raise ValueError("Unknown or repeated scheduled task")
         task = by_id[id]
         start, end = parse_time(item["start"]), parse_time(item["end"])
@@ -147,11 +158,11 @@ def validate_schedule(profile, opportunity, task_list, items, now):
         if any(start < other_end and other_start < end for other_start, other_end in slots.values()):
             raise ValueError("Scheduled tasks overlap")
         slots[id] = (start, end)
-    if any(t.mandatory and t.id not in slots for t in ordered):
+    if any(t.mandatory and t.id not in slots and t.id not in done for t in ordered):
         raise ValueError("Mandatory task is missing")
     if profile.available_minutes is not None and sum(int((end - start).total_seconds() // 60) for start, end in slots.values()) > profile.available_minutes:
         raise ValueError("Total scheduled time exceeds aggregate availability")
     for id, (start, _) in slots.items():
-        if any(dep not in slots or slots[dep][1] > start for dep in by_id[id].depends_on):
+        if any(dep not in done and (dep not in slots or slots[dep][1] > start) for dep in by_id[id].depends_on):
             raise ValueError("Task dependency not satisfied")
     return True

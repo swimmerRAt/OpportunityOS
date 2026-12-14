@@ -52,8 +52,6 @@ class PlanStore(Store):
         try:
             profile = self.get_profile(profile_id)
             opportunity = self.get_opportunity(opportunity_id)
-            if not opportunity.requirements:
-                raise ValueError("Cannot plan without explicit opportunity requirements")
             event_row = self.db.execute("SELECT body, decision FROM events WHERE profile_id=? AND id=?", (profile_id, event_id)).fetchone()
             if not event_row:
                 raise ValueError("A previously screened event is required")
@@ -66,28 +64,83 @@ class PlanStore(Store):
             allowed = decision["action"] == "PROPOSE_NEW" if current is None else decision["action"] in {"PROPOSE_NEW", "DEFER"}
             if not allowed:
                 raise ValueError("Event does not permit a proposal")
-            if current and any(parse_time(item["start"]) < now for item in current["schedule"]["items"]):
-                raise ValueError("Replanning a started plan requires completed-task tracking, which is not yet supported")
-            checked = hard_check(profile, opportunity, now)
-            if checked:
-                raise ValueError(f"Cannot plan: {checked[1]}")
-            schedule_profile, other_plans_hash = self.scheduling_profile(profile, opportunity_id)
-            output = schedule(schedule_profile, opportunity, tasks, now)
-            proposal_id = uuid.uuid4().hex
-            body = {"profile_id": profile_id, "opportunity_id": opportunity_id, "event_id": event_id,
-                    "profile_hash": digest(profile), "opportunity_hash": digest(opportunity),
-                    "other_plans_hash": other_plans_hash,
-                    "base_revision": current["revision"] if current else 0,
-                    "created_as_of": now.isoformat(), "tasks": tasks.model_dump(mode="json"),
-                    "task_source": task_source,
-                    "schedule": output, "previous": current,
-                    "changes": compare_schedules(current["schedule"]["items"] if current else [], output["items"])}
-            self.db.execute("INSERT INTO proposals VALUES (?, ?, ?, 'PENDING', ?)", (proposal_id, profile_id, opportunity_id, canonical(body)))
-            self.audit("proposal_created", proposal_id, {"profile_id": profile_id, "opportunity_id": opportunity_id,
-                                                        "event_id": event_id, "task_source": task_source,
-                                                        "base_revision": body["base_revision"]})
+            result = self._create_proposal(profile, opportunity, current, tasks, now, event_id, task_source)
             self.db.commit()
-            return {"id": proposal_id, "status": "PENDING", **body}
+            return result
+        except BaseException:
+            self.db.rollback()
+            raise
+
+    def reschedule(self, profile_id, opportunity_id, now):
+        """Propose placing the confirmed plan's unfinished tasks again from ``now``; no model is called."""
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            profile = self.get_profile(profile_id)
+            opportunity = self.get_opportunity(opportunity_id)
+            current = self.get_plan(profile_id, opportunity_id)
+            if current is None:
+                raise ValueError("No confirmed plan to reschedule")
+            tasks = TaskList.model_validate(current["tasks"])
+            result = self._create_proposal(profile, opportunity, current, tasks, now, None, "reschedule_remaining")
+            self.db.commit()
+            return result
+        except BaseException:
+            self.db.rollback()
+            raise
+
+    def _create_proposal(self, profile, opportunity, current, tasks, now, event_id, task_source):
+        if not opportunity.requirements:
+            raise ValueError("Cannot plan without explicit opportunity requirements")
+        checked = hard_check(profile, opportunity, now)
+        if checked:
+            raise ValueError(f"Cannot plan: {checked[1]}")
+        completed = current.get("completed", []) if current else []
+        done = carried_done(completed, tasks)
+        schedule_profile, other_plans_hash = self.scheduling_profile(profile, opportunity.id)
+        output = schedule(schedule_profile, opportunity, tasks, now, done)
+        proposal_id = uuid.uuid4().hex
+        body = {"profile_id": profile.id, "opportunity_id": opportunity.id, "event_id": event_id,
+                "profile_hash": digest(profile), "opportunity_hash": digest(opportunity),
+                "other_plans_hash": other_plans_hash,
+                "base_revision": current["revision"] if current else 0,
+                "created_as_of": now.isoformat(), "tasks": tasks.model_dump(mode="json"),
+                "task_source": task_source, "completed": completed, "done": sorted(done),
+                "schedule": output, "previous": current,
+                "changes": compare_schedules(current["schedule"]["items"] if current else [], output["items"])}
+        self.db.execute("INSERT INTO proposals VALUES (?, ?, ?, 'PENDING', ?)", (proposal_id, profile.id, opportunity.id, canonical(body)))
+        self.audit("proposal_created", proposal_id, {"profile_id": profile.id, "opportunity_id": opportunity.id,
+                                                    "event_id": event_id, "task_source": task_source,
+                                                    "base_revision": body["base_revision"], "done": sorted(done)})
+        return {"id": proposal_id, "status": "PENDING", **body}
+
+    def complete_task(self, profile_id, opportunity_id, task_id, now):
+        """Record that the user finished a task of the confirmed plan; creates a new plan revision."""
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            current = self.get_plan(profile_id, opportunity_id)
+            if current is None:
+                raise ValueError("No confirmed plan")
+            tasks = {task["id"]: task for task in current["tasks"]["tasks"]}
+            done = carried_done(current.get("completed", []), TaskList.model_validate(current["tasks"]))
+            if task_id not in tasks:
+                raise ValueError("Unknown task")
+            if task_id in done:
+                raise ValueError("Task already completed")
+            missing = [d for d in tasks[task_id]["depends_on"] if d not in done]
+            if missing:
+                raise ValueError("Complete prerequisite tasks first: " + ", ".join(missing))
+            body = {key: value for key, value in current.items() if key != "revision"}
+            body["completed"] = [*current.get("completed", []),
+                                 {"task_id": task_id, "title": tasks[task_id]["title"], "completed_at": now.isoformat()}]
+            body["schedule"] = {**current["schedule"],
+                                "items": [item for item in current["schedule"]["items"] if item["task_id"] != task_id]}
+            revision = current["revision"] + 1
+            self.db.execute("UPDATE plans SET revision=?, body=? WHERE profile_id=? AND opportunity_id=? AND revision=?",
+                            (revision, canonical(body), profile_id, opportunity_id, current["revision"]))
+            self.audit("task_completed", None, {"profile_id": profile_id, "opportunity_id": opportunity_id,
+                                                "task_id": task_id, "revision": revision})
+            self.db.commit()
+            return self.get_plan(profile_id, opportunity_id)
         except BaseException:
             self.db.rollback()
             raise
@@ -104,8 +157,6 @@ class PlanStore(Store):
             if approve:
                 profile, opportunity = self.get_profile(profile_id), self.get_opportunity(opportunity_id)
                 current = self.get_plan(profile_id, opportunity_id)
-                if current and any(parse_time(item["start"]) < now for item in current["schedule"]["items"]):
-                    raise ValueError("Replanning a started plan requires completed-task tracking, which is not yet supported")
                 schedule_profile, other_plans_hash = self.scheduling_profile(profile, opportunity_id)
                 if (digest(profile) != proposal["profile_hash"] or digest(opportunity) != proposal["opportunity_hash"]
                         or other_plans_hash != proposal["other_plans_hash"]
@@ -115,10 +166,13 @@ class PlanStore(Store):
                 if checked:
                     raise ValueError(f"Cannot approve: {checked[1]}")
                 tasks = TaskList.model_validate(proposal["tasks"])
-                validate_schedule(schedule_profile, opportunity, tasks, proposal["schedule"]["items"], now)
+                completed = proposal.get("completed", [])
+                validate_schedule(schedule_profile, opportunity, tasks, proposal["schedule"]["items"], now,
+                                  carried_done(completed, tasks))
                 revision = proposal["base_revision"] + 1
                 body = {"proposal_id": proposal_id, "profile_id": profile_id, "opportunity_id": opportunity_id,
-                        "opportunity_version": opportunity.version, "tasks": proposal["tasks"], "schedule": proposal["schedule"]}
+                        "opportunity_version": opportunity.version, "tasks": proposal["tasks"], "schedule": proposal["schedule"],
+                        "completed": completed}
                 self.db.execute("INSERT INTO plans VALUES (?, ?, ?, ?) ON CONFLICT(profile_id, opportunity_id) DO UPDATE SET revision=excluded.revision, body=excluded.body",
                                 (profile_id, opportunity_id, revision, canonical(body)))
                 status = "APPROVED"
@@ -137,7 +191,9 @@ class PlanStore(Store):
                         if hard_check(profile, opportunity, now):
                             raise ValueError("Current eligibility or deadline needs attention")
                         schedule_profile, _ = self.scheduling_profile(profile, opportunity_id)
-                        validate_schedule(schedule_profile, opportunity, TaskList.model_validate(current["tasks"]), current["schedule"]["items"], now)
+                        current_tasks = TaskList.model_validate(current["tasks"])
+                        validate_schedule(schedule_profile, opportunity, current_tasks, current["schedule"]["items"], now,
+                                          carried_done(current.get("completed", []), current_tasks))
                     except ValueError:
                         warning = "The unchanged confirmed plan may no longer be valid under current conditions."
             self.db.commit()
@@ -151,6 +207,16 @@ class PlanStore(Store):
             for seq, timestamp, action, proposal_id, detail in self.db.execute("SELECT seq, timestamp, action, proposal_id, detail FROM execution_log ORDER BY seq"):
                 f.write(json.dumps({"seq": seq, "timestamp": timestamp, "action": action,
                                     "proposal_id": proposal_id, "detail": json.loads(detail)}, ensure_ascii=False) + "\n")
+
+
+def carried_done(completed, tasks):
+    """Completed records count only for a task with the same ID and title in ``tasks``."""
+    titles = {task.id: task.title for task in tasks.tasks}
+    return frozenset(c["task_id"] for c in completed if titles.get(c["task_id"]) == c["title"])
+
+
+def overdue_items(plan, now):
+    return [item for item in plan["schedule"]["items"] if parse_time(item["end"]) <= now]
 
 
 def compare_schedules(before, after):
@@ -169,4 +235,7 @@ def render_markdown(plan):
              "| 시작 | 종료 | 작업 | 구분 |", "| --- | --- | --- | --- |"]
     for item in plan["schedule"]["items"]:
         lines.append(f"| {clean(item['start'])} | {clean(item['end'])} | {clean(item['title'])} | {'필수' if item['mandatory'] else '선택'} |")
+    if plan.get("completed"):
+        lines += ["", "## 완료한 작업", ""]
+        lines += [f"- {clean(c['title'])} ({clean(c['completed_at'])})" for c in plan["completed"]]
     return "\n".join(lines) + "\n"

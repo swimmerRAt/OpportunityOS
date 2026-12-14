@@ -1,3 +1,4 @@
+import pytest
 import json
 from pathlib import Path
 
@@ -12,12 +13,22 @@ def click(app, label):
     assert not app.exception
 
 
+@pytest.fixture(autouse=True)
+def isolated_personal_db(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPPORTUNITY_PERSONAL_DB", str(tmp_path / "personal.sqlite3"))
+
+
+def radio(app, label):
+    return next(item for item in app.radio if label in item.options)
+
+
 def practice_app(monkeypatch, tmp_path):
     db = tmp_path / "ui.sqlite3"
     monkeypatch.setenv("OPPORTUNITY_UI_DB", str(db))
     app = AppTest.from_file(APP, default_timeout=15).run()
     assert not app.exception
-    app.radio[1].set_value("고정 예제").run()
+    radio(app, "합성 데모").set_value("합성 데모").run()
+    radio(app, "고정 예제").set_value("고정 예제").run()
     click(app, "예제 데이터 준비")
     return app, db
 
@@ -26,7 +37,7 @@ def test_ui_screen_propose_and_explicit_approval(monkeypatch, tmp_path):
     app, db = practice_app(monkeypatch, tmp_path)
     click(app, "공고 판단하기")
     assert any("준비할 기회로 제안" in item.value for item in app.subheader)
-    app.radio[0].set_value("준비계획").run()
+    radio(app, "준비계획").set_value("준비계획").run()
     click(app, "준비계획 초안 만들기")
     store = PlanStore(db)
     try:
@@ -61,7 +72,7 @@ def test_ui_duplicate_and_unknown_eligibility(monkeypatch, tmp_path):
 def test_ui_rejection_does_not_create_plan(monkeypatch, tmp_path):
     app, db = practice_app(monkeypatch, tmp_path)
     click(app, "공고 판단하기")
-    app.radio[0].set_value("준비계획").run()
+    radio(app, "준비계획").set_value("준비계획").run()
     click(app, "준비계획 초안 만들기")
     click(app, "이 초안 거절")
     store = PlanStore(db)
@@ -76,7 +87,7 @@ def test_ui_rejection_does_not_create_plan(monkeypatch, tmp_path):
 def test_ui_rejects_stale_proposal(monkeypatch, tmp_path):
     app, db = practice_app(monkeypatch, tmp_path)
     click(app, "공고 판단하기")
-    app.radio[0].set_value("준비계획").run()
+    radio(app, "준비계획").set_value("준비계획").run()
     click(app, "준비계획 초안 만들기")
     store = PlanStore(db)
     try:
@@ -99,7 +110,8 @@ def test_calendar_page_requires_connection(monkeypatch, tmp_path):
     monkeypatch.setenv("OPPORTUNITY_UI_DB", str(tmp_path / "ui.sqlite3"))
     monkeypatch.setattr(calendar_ui, "TOKEN", tmp_path / "missing-token.json")
     app = AppTest.from_file(APP, default_timeout=15).run()
-    app.radio[0].set_value("내 일정 비교").run()
+    radio(app, "합성 데모").set_value("합성 데모").run()
+    radio(app, "내 일정 비교").set_value("내 일정 비교").run()
     assert not app.exception
     assert any("아직 이 앱에 Google 캘린더가 연결되지 않았습니다" in warning.value for warning in app.warning)
 
@@ -115,7 +127,8 @@ def test_calendar_page_does_not_assume_free_time(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(calendar_ui, "fetch_busy", lambda service, ids, start, end: calls.append(ids) or [])
     app = AppTest.from_file(APP, default_timeout=15).run()
-    app.radio[0].set_value("내 일정 비교").run()
+    radio(app, "합성 데모").set_value("합성 데모").run()
+    radio(app, "내 일정 비교").set_value("내 일정 비교").run()
     click(app, "캘린더 목록 불러오기")
     click(app, "일정과 공고 비교")
     assert calls == []
@@ -143,7 +156,8 @@ def test_calendar_recommendation_flow_with_synthetic_mocks(monkeypatch, tmp_path
                  "eligibility_reason": "자격 확인 필요", "source_url": "https://example.org", "schedule": None}]
     monkeypatch.setattr(calendar_ui, "live_recommendations", recommendations)
     app = AppTest.from_file(APP, default_timeout=15).run()
-    app.radio[0].set_value("내 일정 비교").run()
+    radio(app, "합성 데모").set_value("합성 데모").run()
+    radio(app, "내 일정 비교").set_value("내 일정 비교").run()
     click(app, "캘린더 목록 불러오기")
     app.multiselect[0].set_value([0]).run()
     app.multiselect[1].set_value(["월", "화", "수", "목", "금", "토", "일"]).run()
@@ -172,7 +186,8 @@ def test_calendar_change_prevents_stale_recommendation(monkeypatch, tmp_path):
     monkeypatch.setattr(calendar_ui, "fetch_busy", fetch)
     monkeypatch.setattr(calendar_ui, "live_recommendations", lambda *_: (_ for _ in ()).throw(AssertionError("must not call model")))
     app = AppTest.from_file(APP, default_timeout=15).run()
-    app.radio[0].set_value("내 일정 비교").run()
+    radio(app, "합성 데모").set_value("합성 데모").run()
+    radio(app, "내 일정 비교").set_value("내 일정 비교").run()
     click(app, "캘린더 목록 불러오기")
     app.multiselect[0].set_value([0]).run()
     app.multiselect[1].set_value(["월", "화", "수", "목", "금", "토", "일"]).run()

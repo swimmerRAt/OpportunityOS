@@ -121,13 +121,45 @@ def test_explicit_replan_and_rejection_warns_if_old_plan_now_conflicts(tmp_path)
     store.close()
 
 
-def test_started_plan_replanning_is_blocked(tmp_path):
+def test_started_plan_tracks_completion_and_reschedules_remaining(tmp_path):
     store = setup(tmp_path)
     first = store.propose("p", "o", "e", TASKS, NOW)
     store.decide(first["id"], True, NOW)
+    with pytest.raises(ValueError, match="prerequisite"):
+        store.complete_task("p", "o", "b", NOW)
     later = datetime.fromisoformat("2026-12-14T19:30:00+09:00")
-    with pytest.raises(ValueError, match="completed-task tracking"):
-        store.propose("p", "o", "e", TASKS, later)
+    pending = store.reschedule("p", "o", later)
+    plan = store.complete_task("p", "o", "a", later)
+    assert plan["revision"] == 2
+    assert [c["task_id"] for c in plan["completed"]] == ["a"]
+    assert "a" not in {item["task_id"] for item in plan["schedule"]["items"]}
+    with pytest.raises(ValueError, match="already completed"):
+        store.complete_task("p", "o", "a", later)
+    # Completing a task changed the confirmed plan, so the earlier proposal is stale.
+    with pytest.raises(ValueError, match="Stale"):
+        store.decide(pending["id"], True, later)
+    proposal = store.reschedule("p", "o", later)
+    assert proposal["done"] == ["a"]
+    assert {item["task_id"] for item in proposal["schedule"]["items"]} == {"b", "c"}
+    assert all(item["start"] >= "2026-12-15" for item in proposal["schedule"]["items"])
+    approved = store.decide(proposal["id"], True, later)["plan"]
+    assert approved["revision"] == 3
+    assert [c["task_id"] for c in approved["completed"]] == ["a"]
+    assert "완료한 작업" in render_markdown(approved)
+    store.close()
+
+
+def test_new_decomposition_keeps_matching_completed_tasks_only(tmp_path):
+    store = setup(tmp_path)
+    store.decide(store.propose("p", "o", "e", TASKS, NOW)["id"], True, NOW)
+    later = datetime.fromisoformat("2026-12-14T19:30:00+09:00")
+    store.complete_task("p", "o", "a", later)
+    renamed = deepcopy(TASKS)
+    renamed["tasks"][0]["title"] = "Plan differently"
+    proposal = store.propose("p", "o", "e", renamed, later)
+    # The completed record no longer matches task "a", so it must be scheduled again.
+    assert proposal["done"] == []
+    assert "a" in {item["task_id"] for item in proposal["schedule"]["items"]}
     store.close()
 
 

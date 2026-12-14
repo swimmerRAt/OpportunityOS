@@ -51,10 +51,22 @@ def show_schedule(schedule):
 
 
 def main():
+    with st.sidebar:
+        st.markdown("### ◈ OpportunityOS")
+        use = st.radio("사용 방식", ["내 준비 관리", "합성 데모"], horizontal=True,
+                       help="‘내 준비 관리’는 내 정보와 실제 현재 시각, 로컬 AI를 사용합니다.")
+    if use == "내 준비 관리":
+        from opportunity_os import personal_ui
+        with st.sidebar:
+            page = st.radio("화면", personal_ui.PAGES, label_visibility="collapsed")
+            st.divider()
+            st.caption("기준 시각: 지금 (서울)")
+            st.caption("판단과 작업 분해는 이 컴퓨터의 Ollama 모델이 합니다. 데이터는 outputs/private/ 에만 저장됩니다.")
+        personal_ui.render(page)
+        return
     store = open_store()
     try:
         with st.sidebar:
-            st.markdown("### ◈ OpportunityOS")
             st.caption("공고를 살펴보고 준비계획을 검토합니다.")
             page = st.radio("화면", ["기회 살펴보기", "준비계획", "내 일정 비교", "실행 기록"], label_visibility="collapsed")
             st.divider()

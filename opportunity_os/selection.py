@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class Profile(BaseModel):
     model_config = ConfigDict(extra="allow", strict=True)
     id: str = Field(min_length=1)
-    synthetic: Literal[True]
+    # False marks a real user's profile, kept only in an ignored local database.
+    synthetic: bool
     academic_year: int | None = Field(default=None, ge=1, le=12)
     goals: list[str] = Field(default_factory=list)
     available_minutes: int | None = Field(default=None, ge=0)
@@ -216,7 +217,7 @@ class Store:
                 if checked:
                     action, reason = checked
                 elif event.type == "OPPORTUNITY_UPDATED":
-                    action, reason = "DEFER", "Updated opportunity requires future replan support."
+                    action, reason = "DEFER", "Opportunity was updated; review a revised plan before relying on the confirmed one."
                 else:
                     semantic_assessment = True
                     fit, reason = assess(profile, opportunity)
